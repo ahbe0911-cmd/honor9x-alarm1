@@ -1,0 +1,18 @@
+package com.honor.alarm;
+import android.app.*;import android.os.*;import android.content.*;import android.database.Cursor;import android.graphics.Color;import android.view.*;import android.widget.*;
+public class PlannerActivity extends Activity{
+ int y,m,d; PlannerStore store; LinearLayout root; int bg=0xff101827,card=0xff1d2b41,blue=0xff3767ae;
+ public void onCreate(Bundle b){super.onCreate(b);store=new PlannerStore(this);int[] p=PersianCalendar.date(System.currentTimeMillis());y=p[0];m=p[1];d=p[2];render();}
+ int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
+ TextView label(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(-1);t.setGravity(Gravity.CENTER);t.setPadding(4,8,4,8);return t;}
+ Button button(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setOnClickListener(v->r.run());return b;}
+ long selected(){return PersianCalendar.time(y,m,d,0,0);}
+ void move(int n){m+=n;if(m==0){m=12;y--;}if(m==13){m=1;y++;}d=Math.min(d,PersianCalendar.days(y,m));render();}
+ void render(){ScrollView sc=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(1);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);root.setPadding(dp(12),dp(12),dp(12),dp(12));root.setBackgroundColor(bg);sc.addView(root);setContentView(sc);root.addView(label("برنامه‌ریز هوشمند",26));LinearLayout nav=new LinearLayout(this);nav.addView(button("‹",()->move(-1)));nav.addView(label(PersianCalendar.MONTHS[m-1]+" "+y,22),new LinearLayout.LayoutParams(0,-2,1));nav.addView(button("›",()->move(1)));root.addView(nav);
+ String[] days={"ش","ی","د","س","چ","پ","ج"};LinearLayout head=new LinearLayout(this);for(String s:days)head.addView(label(s,14),new LinearLayout.LayoutParams(0,-2,1));root.addView(head);
+ int first=PersianCalendar.weekday(y,m,1),count=PersianCalendar.days(y,m);for(int row=0;row<6;row++){LinearLayout line=new LinearLayout(this);for(int col=0;col<7;col++){int day=row*7+col-first+1;TextView cell=label(day>=1&&day<=count?String.valueOf(day):"",18);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(46),1);p.setMargins(2,2,2,2);line.addView(cell,p);if(day>=1&&day<=count){cell.setBackground(MainActivity.shape(day==d?blue:card,dp(9)));cell.setOnClickListener(v->{d=day;render();});}}root.addView(line);}
+ root.addView(label("کارهای "+d+" "+PersianCalendar.MONTHS[m-1],20));root.addView(button("＋ کار جدید",()->addTask()));root.addView(button("آلارم‌های فعلی",()->startActivity(new Intent(this,MainActivity.class))));
+ try(Cursor c=store.allTasks()){while(c.moveToNext()){long id=c.getLong(c.getColumnIndexOrThrow("_id"));long date=c.getLong(c.getColumnIndexOrThrow("day"));boolean done=c.getInt(c.getColumnIndexOrThrow("done"))!=0;if(date>selected()||(done&&date!=selected()))continue;LinearLayout line=new LinearLayout(this);line.setBackground(MainActivity.shape(card,dp(12)));CheckBox check=new CheckBox(this);check.setText(c.getString(c.getColumnIndexOrThrow("title")));check.setTextColor(-1);check.setChecked(done);line.addView(check,new LinearLayout.LayoutParams(0,-2,1));check.setOnCheckedChangeListener((v,on)->{store.done(id,on);render();});line.addView(button("حذف",()->new AlertDialog.Builder(this).setMessage("کار حذف شود؟").setPositiveButton("حذف",(a,b)->{store.deleteTask(id);render();}).setNegativeButton("لغو",null).show()));root.addView(line);}}}
+ void addTask(){EditText e=new EditText(this);e.setHint("عنوان کار");new AlertDialog.Builder(this).setTitle("کار جدید").setView(e).setPositiveButton("ثبت",(a,b)->{String s=e.getText().toString().trim();if(!s.isEmpty()){store.addTask(s,selected());render();}}).setNegativeButton("لغو",null).show();}
+ public void onDestroy(){store.close();super.onDestroy();}
+}
