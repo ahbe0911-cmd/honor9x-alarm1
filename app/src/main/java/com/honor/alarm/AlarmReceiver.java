@@ -1,0 +1,3 @@
+package com.honor.alarm;
+import android.content.*;
+public class AlarmReceiver extends BroadcastReceiver {public void onReceive(Context c,Intent i){int id=i.getIntExtra("id",-1);String s=MainActivity.prefs(c).getString("a"+id,"");if(!s.endsWith(",true"))return;String[] a=s.split(",");MainActivity.schedule(c,id,MainActivity.next(Integer.parseInt(a[0]),Integer.parseInt(a[1])));c.startForegroundService(new Intent(c,RingService.class).putExtra("id",id));}}
